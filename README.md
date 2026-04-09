@@ -1,148 +1,80 @@
 # covid-oop
 
-Simulador SIR en Java basado en agentes que se mueven en una grilla 2D discreta.
-El objetivo de este README es explicar con claridad la logica de simulacion y la arquitectura del sistema.
+Simulador SIR orientado a objetos en Java, con agentes que se desplazan en una rejilla 2D discreta. Este documento resume la logica de simulacion y evalua el diseno actual desde una perspectiva OO.
 
-## 1. Modelo del problema
+## 1. Logica de simulacion
 
-El sistema representa una poblacion de personas (`Person`) dentro de un mundo (`World`) que contiene un tablero (`Board`).
+### Modelo epidemiologico
 
-Cada persona tiene un estado epidemiologico:
+Cada `Person` pertenece a uno de tres estados:
 
-- `SUSCEPTIBLE`: puede infectarse.
-- `INFECTED`: puede contagiar y evoluciona temporalmente.
-- `RECOVERED`: no vuelve a contagiarse en el modelo actual.
+- `SUSCEPTIBLE`
+- `INFECTED`
+- `RECOVERED`
 
-La proximidad se define por vecindad de celdas colindantes (8 direcciones: ortogonal + diagonal), equivalente a distancia de Chebyshev 1.
+La proximidad se define como vecindad de Moore (8 celdas colindantes: ortogonal + diagonal).
 
-## 2. Dinamica temporal de la simulacion
+### Flujo temporal
 
-El motor ejecuta ticks discretos. En cada tick, `src/app/Simulation.java` aplica un pipeline con orden fijo:
+La clase `src/app/Simulation.java` ejecuta ticks discretos. En cada tick aplica este pipeline:
 
-1. `MovementService.moveAll(world)`
-2. `InfectionService.apply(world)`
-3. `DiseaseProgressionService.apply(world)`
+1. `MovementService.moveAll(board)`
+2. `InfectionService.apply(board)`
+3. `DiseaseProgressionService.apply(board)`
 
-Este orden es relevante semantica y matematicamente:
-
-- el contagio se evalua con posiciones ya actualizadas tras el movimiento;
-- la progresion temporal se aplica despues de resolver contagios del tick;
-- el sistema evita acoplar visualizacion con reglas de negocio.
-
-### Diagrama de flujo del tick
+Este orden garantiza coherencia causal: primero cambia la posicion, despues se evalua contagio y finalmente progresa la enfermedad.
 
 ```mermaid
 flowchart LR
-	A[Simulation.tick] --> B[MovementService.moveAll]
-	B --> C[InfectionService.apply]
-	C --> D[DiseaseProgressionService.apply]
+  A[Simulation.tick] --> B[MovementService]
+  B --> C[InfectionService]
+  C --> D[DiseaseProgressionService]
 ```
 
-## 3. Arquitectura por capas
+## 2. Arquitectura actual
 
-### 3.1 Dominio
+### Dominio
 
-- `src/domain/CellPosition.java`: objeto valor inmutable para coordenadas `(row, col)`.
-- `src/domain/Board.java`: geometria de la grilla (limites y calculo de vecinos adyacentes).
-- `src/domain/Person.java`: entidad con identidad, estado de salud, posicion e historial de infeccion.
-- `src/domain/World.java`: agregado que encapsula el estado global (`Board` + poblacion).
+- `src/domain/Board.java`: agregado principal. Contiene dimensiones, poblacion e inicializacion de personas en celdas unicas.
+- `src/domain/Person.java`: entidad con estado de salud, posicion y contador de infeccion.
+- `src/domain/CellPosition.java`: objeto valor inmutable (`row`, `col`) con igualdad por valor.
 
-### 3.2 Politicas y servicios
+### Servicios y politicas
 
-- `src/policies/MovementPolicy.java`: contrato de estrategia para decidir la siguiente posicion.
-- `src/policies/RandomMovementPolicy.java`: estrategia concreta de movimiento aleatorio.
-- `src/services/MovementService.java`: aplica la politica de movimiento sobre toda la poblacion.
-- `src/services/InfectionService.java`: regla de contagio local por vecindad.
-- `src/services/DiseaseProgressionService.java`: transiciones temporales de enfermedad (infectado a recuperado).
+- `src/policies/MovementPolicy.java`: contrato para seleccionar la siguiente celda.
+- `src/policies/RandomMovementPolicy.java`: estrategia aleatoria sobre celdas libres (incluye permanencia).
+- `src/services/MovementService.java`: aplica la politica a toda la poblacion y evita colisiones con un conjunto de ocupacion.
+- `src/services/InfectionService.java`: calcula contagios por vecindad y probabilidad.
+- `src/services/DiseaseProgressionService.java`: actualiza la evolucion temporal de personas infectadas.
 
-### 3.3 Aplicacion y UI
+### Aplicacion y presentacion
 
-- `src/app/Main.java`: composicion de dependencias, parametros iniciales y bucle principal.
-- `src/app/Simulation.java`: orquestacion del tick (sin logica de presentacion).
-- `src/ui/BoardRenderer.java`: representacion del tablero y metricas en consola.
+- `src/app/Simulation.java`: orquestador de dependencias y ciclo de ejecucion.
+- `src/app/Simulation.java` (Builder): concentra la configuracion y crea `Board` + servicios.
+- `src/app/Main.java`: punto de entrada minimo (configura con Builder y ejecuta).
+- `src/ui/Renderer.java` y `src/ui/BoardRenderer.java`: abstraccion de salida y renderizado concreto en consola.
 
-## 4. Diagrama de clases (vista de diseno)
+## 3. Decisiones de diseno
 
-```mermaid
-classDiagram
-	class Main {
-	  +main(String[] args)
-	}
+Esta seccion justifica las decisiones mas relevantes de la solucion, sin depender de documentacion externa.
 
-	class Simulation {
-	  -movementService: MovementService
-	  -infectionService: InfectionService
-	  -diseaseProgressionService: DiseaseProgressionService
-	  +tick(World world)
-	}
+### 3.1 Arquitectura y responsabilidades
 
-	class World {
-	  -board: Board
-	  -people: List~Person~
-	}
+- **Separacion por capas**: dominio (`domain`), logica de aplicacion (`services`, `policies`, `app`) y presentacion (`ui`).
+- **Orquestacion explicita**: `Simulation` coordina el ciclo por ticks, evitando mezclar reglas de negocio con entrada/salida.
+- **Agregado principal**: `Board` concentra el estado espacial y la poblacion, lo que simplifica invariantes de consistencia (limites, capacidad, celdas adyacentes).
 
-	class Board {
-	  -rows: int
-	  -cols: int
-	  +isInside(CellPosition): boolean
-	  +getAdjacentPositions(CellPosition): List~CellPosition~
-	}
+### 3.2 Patrones de diseno aplicados
 
-	class Person {
-	  -id: int
-	  -state: HealthState
-	  -position: CellPosition
-	  -infectionTime: int
-	}
+- **Builder** (`Simulation.Builder`): permite configuracion fluida con valores por defecto, validacion temprana y creacion coherente de dependencias en `build()`.
+- **Strategy** (`MovementPolicy`): encapsula el algoritmo de movimiento y facilita incorporar nuevas politicas sin modificar `MovementService`.
+- **Objeto valor** (`CellPosition`): modela coordenadas inmutables con igualdad por valor, mejorando claridad semantica y seguridad en colecciones.
 
-	class CellPosition {
-	  -row: int
-	  -col: int
-	}
+### 3.3 Justificacion OO (SOLID)
 
-	class MovementPolicy {
-	  <<interface>>
-	  +chooseNextPosition(Person, World): CellPosition
-	}
+- **SRP**: cada clase tiene una responsabilidad dominante (mover, contagiar, progresar enfermedad, renderizar).
+- **OCP**: el sistema se extiende por nuevas politicas o renderizadores sin tocar la orquestacion principal.
+- **DIP**: `Simulation` y `MovementService` dependen de abstracciones (`Renderer`, `MovementPolicy`).
+- **ISP/LSP**: interfaces pequenas y sustitucion transparente de implementaciones concretas.
 
-	class RandomMovementPolicy {
-	  -random: Random
-	  +chooseNextPosition(Person, World): CellPosition
-	}
-
-	class MovementService {
-	  -movementPolicy: MovementPolicy
-	  +moveAll(World)
-	}
-
-	class InfectionService {
-	  +apply(World)
-	}
-
-	class DiseaseProgressionService {
-	  -recoveryTicks: int
-	  +apply(World)
-	}
-
-	class BoardRenderer {
-	  +render(World)
-	}
-
-	Main --> Simulation
-	Main --> World
-	Main --> BoardRenderer
-
-	Simulation --> MovementService
-	Simulation --> InfectionService
-	Simulation --> DiseaseProgressionService
-
-	MovementService --> MovementPolicy
-	RandomMovementPolicy ..|> MovementPolicy
-
-	World --> Board
-	World --> Person
-	Person --> CellPosition
-	Board --> CellPosition
-	BoardRenderer --> World
-```
 

@@ -3,12 +3,11 @@ package ui;
 import domain.Board;
 import domain.CellPosition;
 import domain.Person;
-import domain.World;
 
-public class BoardRenderer {
+public class BoardRenderer implements Renderer {
 
-    public void render(World world, int tick) {
-        Board board = world.getBoard();
+    @Override
+    public void render(Board board, int tick) {
         char[][] grid = new char[board.getHeight()][board.getWidth()];
 
         for (int row = 0; row < board.getHeight(); row++) {
@@ -17,15 +16,15 @@ public class BoardRenderer {
             }
         }
 
-        for (Person person : world.getPeople()) {
+        for (Person person : board.getPeople()) {
             CellPosition pos = person.getPosition();
             char symbol = stateToSymbol(person.getState());
             grid[pos.getRow()][pos.getCol()] = mergeSymbol(grid[pos.getRow()][pos.getCol()], symbol);
         }
 
-        long infected = world.getPeople().stream().filter(Person::isInfected).count();
-        long recovered = world.getPeople().stream().filter(p -> p.getState() == Person.State.RECOVERED).count();
-        long susceptible = world.getPeople().size() - infected - recovered;
+        long infected = board.getPeople().stream().filter(Person::isInfected).count();
+        long recovered = board.getPeople().stream().filter(p -> p.getState() == Person.State.RECOVERED).count();
+        long susceptible = board.getPeople().size() - infected - recovered;
 
         System.out.printf("Tick %d | Board=%dx%d | S=%d I=%d R=%d%n",
                 tick,

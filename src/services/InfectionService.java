@@ -3,7 +3,6 @@ package services;
 import domain.Board;
 import domain.CellPosition;
 import domain.Person;
-import domain.World;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,29 +11,33 @@ import java.util.Random;
 import java.util.Set;
 
 public class InfectionService {
-    private final double infectionProbability;
-    private final Random random;
+    public static final double DEFAULT_INFECTION_PROBABILITY = 0.30;
 
-    public InfectionService(double infectionProbability, Random random) {
+    private final double infectionProbability;
+    private final Random random = new Random();
+
+    public InfectionService(double infectionProbability) {
+        if (infectionProbability < 0.0 || infectionProbability > 1.0) {
+            throw new IllegalArgumentException("infectionProbability must be in [0,1]");
+        }
         this.infectionProbability = infectionProbability;
-        this.random = random;
     }
 
-    public void apply(World world) {
+    public void apply(Board board) {
         Set<CellPosition> infectedPositions = new HashSet<>();
-        for (Person person : world.getPeople()) {
+        for (Person person : board.getPeople()) {
             if (person.isInfected()) {
                 infectedPositions.add(person.getPosition());
             }
         }
 
         List<Person> toInfect = new ArrayList<>();
-        for (Person person : world.getPeople()) {
+        for (Person person : board.getPeople()) {
             if (!person.isSusceptible()) {
                 continue;
             }
 
-            if (hasInfectedNeighbor(person.getPosition(), world.getBoard(), infectedPositions)
+            if (hasInfectedNeighbor(person.getPosition(), board, infectedPositions)
                     && random.nextDouble() < infectionProbability) {
                 toInfect.add(person);
             }

@@ -3,13 +3,11 @@ package domain;
 public class Person {
     public enum State { SUSCEPTIBLE, INFECTED, RECOVERED }
 
-    private final int id;
     private CellPosition position;
     private State state;
     private int infectionTime;
 
-    public Person(int id, CellPosition position, State state) {
-        this.id = id;
+    public Person(CellPosition position, State state) {
         this.position = position;
         this.state = state;
         this.infectionTime = 0;
@@ -45,5 +43,4 @@ public class Person {
 
     public CellPosition getPosition() { return position; }
     public State getState() { return state; }
-    public int getId() { return id; }
 }

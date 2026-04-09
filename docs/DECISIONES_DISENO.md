@@ -317,7 +317,7 @@ Notas:
    - Mitigacion prioritaria: tests de vecindad, contagio y progresion.
 
 3. **Parametros en `Main`**
-   - Mitigacion: introducir `SimulationConfig` inmutable.
+   - Mitigacion: centralizar defaults y setters/getters opcionales en `Simulation`.
 
 4. **Reproducibilidad limitada**
    - Mitigacion: exponer `seed` por CLI.
