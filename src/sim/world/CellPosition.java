@@ -1,4 +1,4 @@
-package domain;
+package sim.world;
 
 import java.util.Objects;
 
