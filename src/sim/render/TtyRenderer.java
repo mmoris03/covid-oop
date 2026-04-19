@@ -1,6 +1,6 @@
 package sim.render;
 
-public class BoardRenderer extends AbstractBoardRenderer {
+public class TtyRenderer extends AbstractRenderer {
 
     @Override
     protected void writeLine(String line) {

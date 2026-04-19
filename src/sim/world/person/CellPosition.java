@@ -1,4 +1,4 @@
-package sim.world;
+package sim.world.person;
 
 import java.util.Objects;
 

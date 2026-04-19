@@ -1,5 +1,7 @@
 package sim.config;
 
+import sim.util.ArgumentChecks;
+
 public final class DiseaseConfig {
     private final String diseaseName;
     private final double infectionProbability;
@@ -12,18 +14,13 @@ public final class DiseaseConfig {
             int recoveryTicks,
             double mortalityProbability
     ) {
-        if (diseaseName == null || diseaseName.trim().isEmpty()) {
-            throw new IllegalArgumentException("diseaseName cannot be null or empty");
-        }
-        if (infectionProbability < 0.0 || infectionProbability > 1.0) {
-            throw new IllegalArgumentException("infectionProbability must be in [0,1]");
-        }
-        if (recoveryTicks < 0) {
-            throw new IllegalArgumentException("recoveryTicks must be >= 0");
-        }
-        if (mortalityProbability < 0.0 || mortalityProbability > 1.0) {
-            throw new IllegalArgumentException("mortalityProbability must be in [0,1]");
-        }
+        ArgumentChecks.isNotNull(diseaseName, "diseaseName cannot be null");
+        ArgumentChecks.isFalse(diseaseName.trim().isEmpty(), "diseaseName cannot be empty");
+        ArgumentChecks.isTrue(infectionProbability >= 0.0 && infectionProbability <= 1.0,
+                "infectionProbability must be in [0,1]");
+        ArgumentChecks.isTrue(recoveryTicks >= 0, "recoveryTicks must be >= 0");
+        ArgumentChecks.isTrue(mortalityProbability >= 0.0 && mortalityProbability <= 1.0,
+                "mortalityProbability must be in [0,1]");
 
         this.diseaseName = diseaseName;
         this.infectionProbability = infectionProbability;
